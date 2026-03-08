@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi 3D Lompat Tinggi Modern | IPG Darulaman</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: 'Inter', sans-serif; }
+        
+        /* Gaya Utama UI - GLASSMORPHISM */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 320px;
+            background-color: rgba(241, 245, 249, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 24px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            z-index: 100;
+        }
+
+        .step-card {
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background-color: rgba(255, 255, 255, 0.2); 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .step-card:hover { 
+            background-color: rgba(255, 255, 255, 0.5); 
+            border-color: rgba(255, 255, 255, 0.6);
+            transform: translateY(-2px);
+        }
+        
+        .step-active { 
+            background-color: rgba(37, 99, 235, 0.9); 
+            color: white !important; 
+            border-color: rgba(37, 99, 235, 1);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+        
+        canvas { display: block; }
+    </style>
+</head>
+<body onload="init3D();">
+
+    <div id="ui-panel">
+        <h1 class="text-3xl font-extrabold mb-1 text-slate-900 tracking-tight text-center">LOMPAT TINGGI</h1>
+        <p class="text-[10px] text-slate-500 mb-6 uppercase font-bold tracking-widest text-center">Spesifikasi Standard</p>
+        
+        <div class="mb-6 text-center text-slate-700 bg-white/30 p-4 rounded-2xl border border-white/40 shadow-inner">
+            <p class="text-[10px] font-bold">HAKCIPTA DISEDIAKAN OLEH:</p>
+            <p class="text-[14px] text-blue-800 font-extrabold tracking-tight mt-0.5">Haniiff Faizal Bin Chek Ani</p>
+            <p class="text-[10px] text-slate-600 font-semibold leading-tight mt-0.5">Penyelaras MPU3411 Olahraga<br>IPG Darulaman</p>
+        </div>
+        
+        <div id="instruction-box" class="mb-5 bg-white/70 p-4 rounded-2xl border border-white/80 shadow-sm">
+            <h2 id="step-title" class="font-bold text-blue-800 text-sm">Sedia untuk Simulasi</h2>
+            <p id="step-desc" class="text-[11px] text-slate-700 leading-relaxed mt-1">Pilih langkah di bawah untuk melihat susun atur sektor.</p>
+        </div>
+
+        <div class="space-y-2" id="steps-container">
+            <div onclick="goToStep(1)" id="step-1" class="step-card p-3 rounded-2xl text-slate-800 shadow-sm">
+                <p class="text-xs font-semibold">1. Kawasan Lari Landas (Runway)</p>
+            </div>
+            <div onclick="goToStep(2)" id="step-2" class="step-card p-3 rounded-2xl text-slate-800 shadow-sm">
+                <p class="text-xs font-semibold">2. Tilam Mendarat (Landing Mat)</p>
+            </div>
+            <div onclick="goToStep(3)" id="step-3" class="step-card p-3 rounded-2xl text-slate-800 shadow-sm">
+                <p class="text-xs font-semibold">3. Tiang Lompat (Uprights)</p>
+            </div>
+            <div onclick="goToStep(4)" id="step-4" class="step-card p-3 rounded-2xl text-slate-800 shadow-sm">
+                <p class="text-xs font-semibold">4. Palang (Crossbar)</p>
+            </div>
+        </div>
+        
+        <button onclick="resetSimulation()" class="mt-6 w-full py-3 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-black transition-all shadow-md shadow-slate-900/10">
+            Reset Pandangan
+        </button>
+    </div>
+
+    <script>
+        let scene, camera, renderer, controls;
+        let objects = []; 
+        let runway, mat, uprightL, uprightR, crossbar;
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa7d8f5); 
+            scene.fog = new THREE.Fog(0xa7d8f5, 20, 100);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(10, 8, -12);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio); 
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 1, 0); 
+            controls.enableDamping = true; 
+            controls.dampingFactor = 0.05;
+
+            // Pencahayaan Modern
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            sunLight.position.set(10, 25, -10);
+            sunLight.castShadow = true;
+            scene.add(sunLight);
+
+            // Padang Hijau (Ground)
+            const groundGeo = new THREE.PlaneGeometry(100, 100);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x3d9e62, roughness: 1 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // --- PEMBINAAN MODEL 3D SEKTOR LOMPAT TINGGI ---
+
+            // 1. Kawasan Lari Landas (Separuh Bulatan 15m Jejari)
+            const runwayGeo = new THREE.CircleGeometry(15, 64, 0, Math.PI);
+            const runwayMat = new THREE.MeshStandardMaterial({ color: 0xdb4437, transparent: true, opacity: 0, roughness: 0.8 });
+            runway = new THREE.Mesh(runwayGeo, runwayMat);
+            runway.rotation.x = -Math.PI / 2;
+            runway.position.set(0, 0.01, 0); // Menghadap +Z
+            scene.add(runway);
+
+            // 2. Tilam Mendarat (6m x 4m x 0.7m tebal)
+            const matGeo = new THREE.BoxGeometry(6, 0.7, 4);
+            // Tilam biru gelap
+            const matMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0 });
+            mat = new THREE.Mesh(matGeo, matMat);
+            mat.position.set(0, 0.35, -2.1); // Kedudukan rapat di belakang tiang
+            scene.add(mat);
+
+            // 3. Tiang Lompat (Kiri & Kanan - Jarak 4.04m)
+            const uprightGeo = new THREE.CylinderGeometry(0.04, 0.04, 2.5, 16);
+            const uprightMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0 });
+            
+            uprightL = new THREE.Mesh(uprightGeo, uprightMat);
+            uprightL.position.set(-2.02, 1.25, 0);
+            scene.add(uprightL);
+
+            uprightR = new THREE.Mesh(uprightGeo, uprightMat);
+            uprightR.position.set(2.02, 1.25, 0);
+            scene.add(uprightR);
+
+            // 4. Palang (Panjang 4.0m) diletakkan pada ketinggian 1.8m
+            const barGeo = new THREE.CylinderGeometry(0.015, 0.015, 4.0, 16);
+            const barMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, transparent: true, opacity: 0 }); // Kuning terang
+            crossbar = new THREE.Mesh(barGeo, barMat);
+            crossbar.rotation.z = Math.PI / 2; // Baringkan silinder
+            crossbar.position.set(0, 1.8, 0);
+            scene.add(crossbar);
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate(); 
+        }
+
+        // --- FUNGSI NAVIGASI SIMULASI ---
+        function createLine(start, end, color = 0xffffff) {
+            const material = new THREE.LineBasicMaterial({ color: color, linewidth: 3 });
+            const points = [new THREE.Vector3(start.x, start.y, start.z), new THREE.Vector3(end.x, end.y, end.z)];
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const line = new THREE.Line(geometry, material);
+            scene.add(line);
+            objects.push(line);
+        }
+
+        function clearLines() {
+            objects.forEach(obj => scene.remove(obj));
+            objects = [];
+            document.querySelectorAll('.step-card').forEach(c => {
+                c.classList.remove('step-active');
+            });
+        }
+
+        function goToStep(step) {
+            clearLines();
+            document.getElementById(`step-${step}`).classList.add('step-active'); 
+            const title = document.getElementById('step-title');
+            const desc = document.getElementById('step-desc');
+
+            switch(step) {
+                case 1:
+                    title.innerText = "1. Kawasan Lari Landas";
+                    desc.innerText = "Berbentuk separuh bulatan. Diturap dengan bahan sintetik dengan jejari larian minimum 15 meter (hingga 25m untuk antarabangsa).";
+                    runway.material.opacity = 1; mat.material.opacity = 0; uprightL.material.opacity = 0; uprightR.material.opacity = 0; crossbar.material.opacity = 0;
+                    
+                    camera.position.set(0, 12, 18);
+                    controls.target.set(0, 0, 5);
+                    // Garis Merah Jejari 15m
+                    createLine({x: 0, y: 0.1, z: 0}, {x: -15, y: 0.1, z: 0}, 0xff0000); 
+                    break;
+                case 2:
+                    title.innerText = "2. Tilam Mendarat (Landing Mat)";
+                    desc.innerText = "Bersaiz minimum 6m panjang x 4m lebar dan mempunyai ketebalan standard 0.7 meter. Diletakkan tepat di belakang garisan tiang.";
+                    runway.material.opacity = 1; mat.material.opacity = 1; uprightL.material.opacity = 0; uprightR.material.opacity = 0; crossbar.material.opacity = 0;
+                    
+                    camera.position.set(8, 6, -8);
+                    controls.target.set(0, 0, -2);
+                    // Garis Hijau Ukuran Tilam
+                    createLine({x: -3, y: 0.8, z: -0.1}, {x: 3, y: 0.8, z: -0.1}, 0x00ff00); // 6m Panjang
+                    createLine({x: 3.1, y: 0.8, z: -0.1}, {x: 3.1, y: 0.8, z: -4.1}, 0x00ff00); // 4m Lebar
+                    break;
+                case 3:
+                    title.innerText = "3. Tiang Lompat (Uprights)";
+                    desc.innerText = "Dua batang tiang tegar diletakkan di hadapan tilam. Jarak antara kedua-dua tiang ini mestilah 4.00m hingga 4.04m.";
+                    runway.material.opacity = 1; mat.material.opacity = 0.5; uprightL.material.opacity = 1; uprightR.material.opacity = 1; crossbar.material.opacity = 0;
+                    
+                    camera.position.set(0, 2, 6);
+                    controls.target.set(0, 1, 0);
+                    // Garis Kuning Jarak Tiang 4.04m
+                    createLine({x: -2.02, y: 0.1, z: 0}, {x: 2.02, y: 0.1, z: 0}, 0xffff00); 
+                    break;
+                case 4:
+                    title.innerText = "4. Palang (Crossbar)";
+                    desc.innerText = "Dibuat daripada gentian kaca (fiberglass). Panjang keseluruhan palang adalah 4.00m dan seberat maksimum 2kg.";
+                    runway.material.opacity = 1; mat.material.opacity = 1; uprightL.material.opacity = 1; uprightR.material.opacity = 1; crossbar.material.opacity = 1;
+                    
+                    camera.position.set(-3, 3, 5);
+                    controls.target.set(0, 1.8, 0);
+                    break;
+            }
+        }
+
+        function resetSimulation() {
+            clearLines();
+            runway.material.opacity = 0; mat.material.opacity = 0; uprightL.material.opacity = 0; uprightR.material.opacity = 0; crossbar.material.opacity = 0;
+            document.getElementById('step-title').innerText = "Sedia untuk Simulasi";
+            document.getElementById('step-desc').innerText = "Pilih langkah di bawah untuk melihat susun atur sektor.";
+            camera.position.set(10, 8, -12);
+            controls.target.set(0, 1, 0);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); 
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
